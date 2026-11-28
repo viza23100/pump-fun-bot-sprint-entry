@@ -138,7 +138,21 @@ function liquidationValue(tokens: bigint, quote: Quote): bigint {
   return gross - (gross * 125n + BPS - 1n) / BPS;
 }
 
+// Reject invalid research presets before they reach sizing or pacing arithmetic.
+function validateParams(p: Params): void {
+  if (!(p.minAge <= p.maxAge)) throw new RangeError('minAge must be <= maxAge');
+  const positiveFields = [
+    'stakeLamports', 'minBuyLamports', 'tpBps', 'slBps',
+    'fillTarget', 'windowSeconds', 'maxHold',
+  ] as const;
+  for (const field of positiveFields) {
+    if (!(p[field] > 0)) throw new RangeError(`${field} must be > 0`);
+  }
+  if (!(p.maxSplit >= p.baseSplit)) throw new RangeError('maxSplit must be >= baseSplit');
+}
+
 export function createStrategy(p: Params = DEFAULT_PARAMS): Strategy {
+  validateParams(p);
   const launches = new Map<Pubkey, Launch>();
   const holdings = new Map<Pubkey, Holding>();
   const exiting = new Set<Pubkey>();
